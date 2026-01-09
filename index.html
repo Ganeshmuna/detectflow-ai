@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Multi-Human & Object Counting Camera</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-white">
+  <div class="max-w-7xl mx-auto px-4 py-8 space-y-8">
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <p class="text-sm uppercase tracking-[0.4em] text-cyan-300">Real-Time Multi-Detection System</p>
+        <h1 class="text-4xl font-bold tracking-tight">Multi-Human & Object Counter</h1>
+        <p class="text-slate-300">Detect and count multiple humans and objects simultaneously in real-time.</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button id="realtimeDownloadBtn" class="px-5 py-3 bg-gradient-to-r from-rose-500 to-pink-600 text-white font-semibold rounded-lg shadow-lg shadow-rose-500/30 hover:from-rose-400 hover:to-pink-500 transition flex items-center gap-2" type="button">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+          📥 Real-Time Download
+        </button>
+        <button id="downloadExcelBtn" class="px-5 py-3 bg-gradient-to-r from-green-500 to-emerald-600 text-white font-semibold rounded-lg shadow-lg shadow-green-500/30 hover:from-green-400 hover:to-emerald-500 transition flex items-center gap-2" type="button">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 2v6h6M16 13H8M16 17H8M10 9H8" /></svg>
+          Download Excel
+        </button>
+        <button id="downloadBtn" class="px-5 py-3 bg-cyan-500 text-slate-950 font-semibold rounded-lg shadow-lg shadow-cyan-500/30 hover:bg-cyan-400 transition flex items-center gap-2" type="button">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+          Download CSV
+        </button>
+        <button id="downloadJsonBtn" class="px-5 py-3 bg-purple-500 text-white font-semibold rounded-lg shadow-lg shadow-purple-500/30 hover:bg-purple-400 transition flex items-center gap-2" type="button">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+          Download JSON
+        </button>
+      </div>
+    </header>
+
+    <!-- Live Detection Stats - Enhanced -->
+    <section class="grid grid-cols-2 md:grid-cols-5 gap-4">
+      <div class="bg-gradient-to-br from-purple-900/50 to-purple-800/30 rounded-3xl border border-purple-500/30 p-5">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-purple-500/20 flex items-center justify-center text-2xl">👤</div>
+          <div>
+            <p class="text-sm text-purple-300">Humans Now</p>
+            <p class="text-4xl font-bold text-purple-400" id="liveHumans">0</p>
+          </div>
+        </div>
+      </div>
+      <div class="bg-gradient-to-br from-emerald-900/50 to-emerald-800/30 rounded-3xl border border-emerald-500/30 p-5">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 flex items-center justify-center text-2xl">📦</div>
+          <div>
+            <p class="text-sm text-emerald-300">Objects Now</p>
+            <p class="text-4xl font-bold text-emerald-400" id="liveThings">0</p>
+          </div>
+        </div>
+      </div>
+      <div class="bg-gradient-to-br from-cyan-900/50 to-cyan-800/30 rounded-3xl border border-cyan-500/30 p-5">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-cyan-500/20 flex items-center justify-center text-2xl">🎯</div>
+          <div>
+            <p class="text-sm text-cyan-300">Total Now</p>
+            <p class="text-4xl font-bold text-cyan-400" id="liveTotal">0</p>
+          </div>
+        </div>
+      </div>
+      <div class="bg-gradient-to-br from-rose-900/50 to-rose-800/30 rounded-3xl border border-rose-500/30 p-5">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-rose-500/20 flex items-center justify-center text-2xl">⏱️</div>
+          <div>
+            <p class="text-sm text-rose-300">Detections/sec</p>
+            <p class="text-4xl font-bold text-rose-400" id="detectionRate">0</p>
+          </div>
+        </div>
+      </div>
+      <div class="bg-gradient-to-br from-amber-900/50 to-amber-800/30 rounded-3xl border border-amber-500/30 p-5">
+        <div class="flex items-center gap-3">
+          <div class="w-12 h-12 rounded-2xl bg-amber-500/20 flex items-center justify-center text-2xl">🧠</div>
+          <div>
+            <p class="text-sm text-amber-300">AI Status</p>
+            <p class="text-lg font-bold text-amber-400" id="aiStatus">Loading...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Real-time Detection History -->
+    <section class="bg-slate-900/70 border border-white/5 rounded-3xl p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-semibold text-slate-300">Live Detection Stream (Last 30 seconds)</h3>
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+          <span class="text-xs text-green-400">Recording</span>
+        </div>
+      </div>
+      <div id="liveStream" class="flex gap-2 overflow-x-auto pb-2 scrollbar-thin">
+        <span class="text-slate-500 text-sm">Waiting for detections...</span>
+      </div>
+    </section>
+
+    <section class="grid lg:grid-cols-2 gap-6">
+      <!-- Camera View with Detection -->
+      <div class="bg-slate-900/70 border border-white/5 rounded-3xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-semibold">Live Multi-Detection</h2>
+            <p class="text-sm text-slate-400">Each human and object is numbered and tracked.</p>
+          </div>
+          <button id="cameraBtn" class="px-4 py-2 text-sm font-semibold bg-white/10 rounded-full border border-white/10 hover:bg-white/20 transition" type="button">Start Camera</button>
+        </div>
+        <div class="aspect-video rounded-2xl border border-dashed border-white/10 overflow-hidden relative bg-slate-800">
+          <video id="cameraFeed" class="w-full h-full object-cover absolute top-0 left-0" autoplay muted playsinline></video>
+          <canvas id="detectionCanvas" class="w-full h-full absolute top-0 left-0"></canvas>
+          <!-- Live count overlay on video -->
+          <div class="absolute top-3 left-3 flex gap-2">
+            <div class="bg-purple-600/90 backdrop-blur px-3 py-1 rounded-full text-sm font-bold flex items-center gap-1">
+              <span>👤</span>
+              <span id="overlayHumans">0</span>
+            </div>
+            <div class="bg-emerald-600/90 backdrop-blur px-3 py-1 rounded-full text-sm font-bold flex items-center gap-1">
+              <span>📦</span>
+              <span id="overlayThings">0</span>
+            </div>
+          </div>
+          <!-- Timestamp -->
+          <div class="absolute top-3 right-3 bg-black/60 backdrop-blur px-3 py-1 rounded-full text-xs font-mono" id="timestamp">--:--:--</div>
+          <div id="cameraOverlay" class="absolute inset-0 flex items-center justify-center text-slate-400 text-sm tracking-wide pointer-events-none bg-slate-800/80">
+            <div class="text-center">
+              <p class="text-lg">Click "Start Camera" to begin</p>
+              <p class="text-xs mt-1">AI will detect multiple humans and objects simultaneously</p>
+            </div>
+          </div>
+        </div>
+        <!-- Detection Legend -->
+        <div class="flex flex-wrap gap-4 text-sm">
+          <div class="flex items-center gap-2">
+            <span class="w-4 h-4 rounded bg-purple-500"></span>
+            <span class="text-slate-300">Humans (numbered)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-4 h-4 rounded bg-emerald-500"></span>
+            <span class="text-slate-300">Objects (labeled)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Session Controls -->
+      <div class="bg-slate-900/70 border border-white/5 rounded-3xl p-6 space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <p class="text-sm text-slate-400">Recording Session Timer</p>
+            <p class="text-4xl font-bold" id="timerDisplay">01:00</p>
+          </div>
+          <div class="text-right space-y-1">
+            <p class="text-sm text-slate-400">Session Peak Counts</p>
+            <div class="flex gap-4 justify-end">
+              <div>
+                <span class="text-purple-400 font-bold text-2xl" id="sessionHumans">0</span>
+                <span class="text-xs text-purple-300 block">Max Humans</span>
+              </div>
+              <div>
+                <span class="text-emerald-400 font-bold text-2xl" id="sessionThings">0</span>
+                <span class="text-xs text-emerald-300 block">Max Objects</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cumulative counts in session -->
+        <div class="grid grid-cols-2 gap-3 p-4 bg-slate-800/50 rounded-2xl">
+          <div class="text-center">
+            <p class="text-xs text-slate-400">Total Human Detections</p>
+            <p class="text-3xl font-bold text-purple-400" id="cumulativeHumans">0</p>
+          </div>
+          <div class="text-center">
+            <p class="text-xs text-slate-400">Total Object Detections</p>
+            <p class="text-3xl font-bold text-emerald-400" id="cumulativeThings">0</p>
+          </div>
+        </div>
+        
+        <div class="grid grid-cols-2 gap-3">
+          <button id="startSessionBtn" class="px-4 py-3 rounded-2xl font-semibold bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-lg shadow-cyan-500/30 hover:from-cyan-400 hover:to-blue-500 transition" type="button">Start 1-min Recording</button>
+          <button id="endSessionBtn" class="px-4 py-3 rounded-2xl font-semibold border border-white/10 text-white hover:bg-white/10 transition" type="button">End Session</button>
+        </div>
+
+        <!-- Detection Settings -->
+        <div class="space-y-3">
+          <h3 class="text-sm font-semibold text-slate-300">Detection Settings</h3>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="text-xs text-slate-400">Min Confidence</label>
+              <input type="range" id="confidenceSlider" min="20" max="90" value="40" class="w-full accent-cyan-400">
+              <span class="text-xs text-cyan-400" id="confidenceValue">40%</span>
+            </div>
+            <div>
+              <label class="text-xs text-slate-400">Detection Speed</label>
+              <select id="detectionSpeed" class="w-full bg-slate-950/60 border border-white/10 rounded-xl px-3 py-2 text-sm">
+                <option value="100">Ultra Fast (10 FPS)</option>
+                <option value="200">Fast (5 FPS)</option>
+                <option value="500" selected>Normal (2 FPS)</option>
+                <option value="1000">Slow (1 FPS)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <textarea id="sessionNote" class="w-full bg-slate-950/30 border border-white/5 rounded-2xl p-3 text-sm placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-400" rows="2" placeholder="Optional note for this session..."></textarea>
+      </div>
+    </section>
+
+    <!-- Dashboard Metrics -->
+    <section class="grid md:grid-cols-6 gap-4">
+      <div class="bg-slate-900/70 rounded-3xl border border-white/5 p-5">
+        <p class="text-sm text-slate-400">Sessions</p>
+        <p class="text-3xl font-bold" id="metricMinutes">0</p>
+      </div>
+      <div class="bg-slate-900/70 rounded-3xl border border-purple-500/30 p-5">
+        <p class="text-sm text-purple-300">Total Humans</p>
+        <p class="text-3xl font-bold text-purple-400" id="metricTotalHumans">0</p>
+      </div>
+      <div class="bg-slate-900/70 rounded-3xl border border-emerald-500/30 p-5">
+        <p class="text-sm text-emerald-300">Total Objects</p>
+        <p class="text-3xl font-bold text-emerald-400" id="metricTotalThings">0</p>
+      </div>
+      <div class="bg-slate-900/70 rounded-3xl border border-white/5 p-5">
+        <p class="text-sm text-slate-400">Avg Humans/Min</p>
+        <p class="text-3xl font-bold" id="metricAvgHumans">0</p>
+      </div>
+      <div class="bg-slate-900/70 rounded-3xl border border-white/5 p-5">
+        <p class="text-sm text-slate-400">Avg Objects/Min</p>
+        <p class="text-3xl font-bold" id="metricAvgThings">0</p>
+      </div>
+      <div class="bg-slate-900/70 rounded-3xl border border-cyan-500/30 p-5">
+        <p class="text-sm text-cyan-300">Peak Count</p>
+        <p class="text-3xl font-bold text-cyan-400" id="metricPeak">0</p>
+      </div>
+    </section>
+
+    <!-- Charts and Log -->
+    <section class="grid lg:grid-cols-2 gap-6">
+      <div class="bg-slate-900/70 border border-white/5 rounded-3xl p-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-semibold">Detection Trend</h2>
+            <p class="text-sm text-slate-400">Humans vs Objects per session.</p>
+          </div>
+          <select id="chartType" class="bg-slate-950/60 border border-white/10 rounded-2xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-400">
+            <option value="bar">Bar</option>
+            <option value="line">Line</option>
+            <option value="radar">Radar</option>
+          </select>
+        </div>
+        <div class="h-64">
+          <canvas id="countsChart"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/70 border border-white/5 rounded-3xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-xl font-semibold">Session Log</h2>
+            <p class="text-sm text-slate-400">All completed detection sessions.</p>
+          </div>
+          <span class="text-xs uppercase tracking-[0.3em] text-slate-400">Live</span>
+        </div>
+        <div class="overflow-auto rounded-2xl border border-white/5 max-h-64">
+          <table class="w-full text-sm">
+            <thead class="bg-white/5 text-slate-300 sticky top-0">
+              <tr>
+                <th class="px-3 py-3 text-left">Session</th>
+                <th class="px-3 py-3 text-left">Time</th>
+                <th class="px-3 py-3 text-left">👤 Peak</th>
+                <th class="px-3 py-3 text-left">📦 Peak</th>
+                <th class="px-3 py-3 text-left">Total Det.</th>
+                <th class="px-3 py-3 text-left">Note</th>
+              </tr>
+            </thead>
+            <tbody id="logBody" class="divide-y divide-white/5">
+              <tr>
+                <td class="px-3 py-3 text-slate-400" colspan="6">No sessions yet. Start recording!</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Detected Objects List -->
+    <section class="bg-slate-900/70 border border-white/5 rounded-3xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-semibold">Currently Detected (Live)</h2>
+        <button id="clearDetections" class="text-xs px-3 py-1 bg-slate-700 rounded-full hover:bg-slate-600 transition">Clear List</button>
+      </div>
+      <div id="detectedList" class="flex flex-wrap gap-2">
+        <span class="text-slate-400 text-sm">Start camera to see detected objects...</span>
+      </div>
+    </section>
+
+    <!-- Detection History Table -->
+    <section class="bg-slate-900/70 border border-white/5 rounded-3xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-xl font-semibold">Real-Time Detection Log</h2>
+          <p class="text-sm text-slate-400">Every detection is logged with timestamp</p>
+        </div>
+        <button id="clearHistory" class="text-xs px-3 py-1 bg-red-500/20 text-red-400 rounded-full hover:bg-red-500/30 transition">Clear History</button>
+      </div>
+      <div class="overflow-auto max-h-48 rounded-xl border border-white/5">
+        <table class="w-full text-sm">
+          <thead class="bg-white/5 text-slate-300 sticky top-0">
+            <tr>
+              <th class="px-3 py-2 text-left">Time</th>
+              <th class="px-3 py-2 text-left">Type</th>
+              <th class="px-3 py-2 text-left">Object</th>
+              <th class="px-3 py-2 text-left">Confidence</th>
+              <th class="px-3 py-2 text-left">Position</th>
+            </tr>
+          </thead>
+          <tbody id="detectionHistory" class="divide-y divide-white/5">
+            <tr>
+              <td class="px-3 py-2 text-slate-400" colspan="5">Waiting for detections...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // Elements
+    const cameraBtn = document.getElementById('cameraBtn');
+    const cameraFeed = document.getElementById('cameraFeed');
+    const detectionCanvas = document.getElementById('detectionCanvas');
+    const cameraOverlay = document.getElementById('cameraOverlay');
+    const startSessionBtn = document.getElementById('startSessionBtn');
+    const endSessionBtn = document.getElementById('endSessionBtn');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const logBody = document.getElementById('logBody');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const sessionNote = document.getElementById('sessionNote');
+    const chartTypeSelect = document.getElementById('chartType');
+    const confidenceSlider = document.getElementById('confidenceSlider');
+    const confidenceValue = document.getElementById('confidenceValue');
+    const detectionSpeed = document.getElementById('detectionSpeed');
+    const detectedList = document.getElementById('detectedList');
+    const timestampEl = document.getElementById('timestamp');
+    const liveStream = document.getElementById('liveStream');
+    const detectionHistory = document.getElementById('detectionHistory');
+
+    // Live counters
+    const liveHumans = document.getElementById('liveHumans');
+    const liveThings = document.getElementById('liveThings');
+    const liveTotal = document.getElementById('liveTotal');
+    const aiStatus = document.getElementById('aiStatus');
+    const detectionRate = document.getElementById('detectionRate');
+    const overlayHumans = document.getElementById('overlayHumans');
+    const overlayThings = document.getElementById('overlayThings');
+
+    // Session counters
+    const sessionHumans = document.getElementById('sessionHumans');
+    const sessionThings = document.getElementById('sessionThings');
+    const cumulativeHumans = document.getElementById('cumulativeHumans');
+    const cumulativeThings = document.getElementById('cumulativeThings');
+
+    // Dashboard metrics
+    const metricMinutes = document.getElementById('metricMinutes');
+    const metricTotalHumans = document.getElementById('metricTotalHumans');
+    const metricTotalThings = document.getElementById('metricTotalThings');
+    const metricAvgHumans = document.getElementById('metricAvgHumans');
+    const metricAvgThings = document.getElementById('metricAvgThings');
+    const metricPeak = document.getElementById('metricPeak');
+
+    // State
+    let mediaStream;
+    let objectModel;
+    let detectionInterval;
+    let timestampInterval;
+    let sessionActive = false;
+    let sessionInterval;
+    let remainingSeconds = 60;
+    let sessionIndex = 1;
+    let maxHumansInSession = 0;
+    let maxThingsInSession = 0;
+    let totalHumanDetections = 0;
+    let totalThingDetections = 0;
+    let detectionCount = 0;
+    let lastDetectionTime = Date.now();
+    let detectionsPerSecond = 0;
+    let allDetectionHistory = [];
+    let liveStreamData = [];
+    let overallPeak = 0;
+
+    const countsData = [];
+    let countsChart;
+    const ctx = detectionCanvas.getContext('2d');
+
+    // Colors for different humans
+    const humanColors = ['#a855f7', '#8b5cf6', '#7c3aed', '#6d28d9', '#5b21b6', '#c084fc', '#d8b4fe'];
+    
+    // Colors for different object types
+    const objectColors = {
+      'car': '#ef4444',
+      'truck': '#f97316',
+      'bicycle': '#eab308',
+      'motorcycle': '#84cc16',
+      'bus': '#22c55e',
+      'chair': '#14b8a6',
+      'couch': '#06b6d4',
+      'tv': '#3b82f6',
+      'laptop': '#6366f1',
+      'cell phone': '#8b5cf6',
+      'book': '#d946ef',
+      'bottle': '#ec4899',
+      'cup': '#f43f5e',
+      'default': '#10b981'
+    };
+
+    function formatTime(seconds) {
+      const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
+      const ss = String(seconds % 60).padStart(2, '0');
+      return `${mm}:${ss}`;
+    }
+
+    function updateTimerDisplay() {
+      timerDisplay.textContent = formatTime(remainingSeconds);
+    }
+
+    function updateTimestamp() {
+      const now = new Date();
+      timestampEl.textContent = now.toLocaleTimeString('en-US', { hour12: false });
+    }
+
+    // Load models
+    async function loadAllModels() {
+      if (objectModel) return;
+      aiStatus.textContent = 'Loading...';
+      try {
+        objectModel = await cocoSsd.load({ base: 'mobilenet_v2' });
+        aiStatus.textContent = 'Ready ✓';
+        aiStatus.classList.remove('text-amber-400');
+        aiStatus.classList.add('text-emerald-400');
+      } catch (error) {
+        aiStatus.textContent = 'Error!';
+        aiStatus.classList.add('text-red-400');
+        console.error('Model loading failed:', error);
+      }
+    }
+
+    // Run detection for multiple humans and objects
+    async function runDetection() {
+      if (!cameraFeed.videoWidth || !objectModel) return;
+
+      const minConfidence = parseInt(confidenceSlider.value) / 100;
+
+      try {
+        // Set canvas dimensions
+        detectionCanvas.width = cameraFeed.videoWidth;
+        detectionCanvas.height = cameraFeed.videoHeight;
+        ctx.clearRect(0, 0, detectionCanvas.width, detectionCanvas.height);
+
+        // Detect all objects
+        const predictions = await objectModel.detect(cameraFeed, 20, minConfidence);
+
+        let humanCount = 0;
+        let thingCount = 0;
+        const detectedObjects = {};
+        const currentTime = new Date().toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        // Process each detection
+        predictions.forEach((prediction, index) => {
+          const [x, y, width, height] = prediction.bbox;
+          const isHuman = prediction.class === 'person';
+          const confidence = Math.round(prediction.score * 100);
+
+          if (isHuman) {
+            humanCount++;
+            const humanIndex = humanCount;
+            const color = humanColors[(humanIndex - 1) % humanColors.length];
+
+            // Draw box with thicker border
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 4;
+            ctx.strokeRect(x, y, width, height);
+
+            // Draw corner accents
+            const cornerLength = 20;
+            ctx.lineWidth = 6;
+            // Top-left
+            ctx.beginPath();
+            ctx.moveTo(x, y + cornerLength);
+            ctx.lineTo(x, y);
+            ctx.lineTo(x + cornerLength, y);
+            ctx.stroke();
+            // Top-right
+            ctx.beginPath();
+            ctx.moveTo(x + width - cornerLength, y);
+            ctx.lineTo(x + width, y);
+            ctx.lineTo(x + width, y + cornerLength);
+            ctx.stroke();
+            // Bottom-left
+            ctx.beginPath();
+            ctx.moveTo(x, y + height - cornerLength);
+            ctx.lineTo(x, y + height);
+            ctx.lineTo(x + cornerLength, y + height);
+            ctx.stroke();
+            // Bottom-right
+            ctx.beginPath();
+            ctx.moveTo(x + width - cornerLength, y + height);
+            ctx.lineTo(x + width, y + height);
+            ctx.lineTo(x + width, y + height - cornerLength);
+            ctx.stroke();
+
+            // Draw label
+            const label = `Human #${humanIndex} (${confidence}%)`;
+            ctx.font = 'bold 16px Arial';
+            const textWidth = ctx.measureText(label).width;
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y - 30, textWidth + 16, 28);
+            ctx.fillStyle = '#fff';
+            ctx.fillText(label, x + 8, y - 10);
+
+            // Add to history
+            if (sessionActive) {
+              addToDetectionHistory('Human', `Human #${humanIndex}`, confidence, { x: Math.round(x), y: Math.round(y) });
+            }
+          } else {
+            thingCount++;
+            const objectType = prediction.class;
+            const color = objectColors[objectType] || objectColors['default'];
+
+            // Draw box
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x, y, width, height);
+
+            // Draw label
+            const label = `${objectType} (${confidence}%)`;
+            ctx.font = 'bold 14px Arial';
+            const textWidth = ctx.measureText(label).width;
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y - 26, textWidth + 12, 24);
+            ctx.fillStyle = '#fff';
+            ctx.fillText(label, x + 6, y - 8);
+
+            // Track object types
+            detectedObjects[objectType] = (detectedObjects[objectType] || 0) + 1;
+
+            // Add to history
+            if (sessionActive) {
+              addToDetectionHistory('Object', objectType, confidence, { x: Math.round(x), y: Math.round(y) });
+            }
+          }
+        });
+
+        // Track humans separately
+        if (humanCount > 0) {
+          detectedObjects['Human'] = humanCount;
+        }
+
+        // Update live counters
+        liveHumans.textContent = humanCount;
+        liveThings.textContent = thingCount;
+        liveTotal.textContent = humanCount + thingCount;
+        overlayHumans.textContent = humanCount;
+        overlayThings.textContent = thingCount;
+
+        // Calculate detection rate
+        detectionCount++;
+        const now = Date.now();
+        if (now - lastDetectionTime >= 1000) {
+          detectionsPerSecond = detectionCount;
+          detectionCount = 0;
+          lastDetectionTime = now;
+          detectionRate.textContent = detectionsPerSecond;
+        }
+
+        // Update detected objects list
+        updateDetectedList(detectedObjects);
+
+        // Add to live stream
+        if (humanCount > 0 || thingCount > 0) {
+          addToLiveStream(humanCount, thingCount, currentTime);
+        }
+
+        // Track session stats
+        if (sessionActive) {
+          if (humanCount > maxHumansInSession) maxHumansInSession = humanCount;
+          if (thingCount > maxThingsInSession) maxThingsInSession = thingCount;
+          totalHumanDetections += humanCount;
+          totalThingDetections += thingCount;
+          
+          sessionHumans.textContent = maxHumansInSession;
+          sessionThings.textContent = maxThingsInSession;
+          cumulativeHumans.textContent = totalHumanDetections;
+          cumulativeThings.textContent = totalThingDetections;
+        }
+
+        // Track overall peak
+        const currentTotal = humanCount + thingCount;
+        if (currentTotal > overallPeak) {
+          overallPeak = currentTotal;
+          metricPeak.textContent = overallPeak;
+        }
+
+      } catch (error) {
+        console.error('Detection error:', error);
+      }
+    }
+
+    function addToLiveStream(humans, things, time) {
+      const entry = { humans, things, time };
+      liveStreamData.unshift(entry);
+      if (liveStreamData.length > 30) liveStreamData.pop();
+
+      liveStream.innerHTML = liveStreamData.map(item => `
+        <div class="flex-shrink-0 bg-slate-800 border border-white/10 rounded-xl px-3 py-2 text-xs">
+          <div class="text-slate-500">${item.time}</div>
+          <div class="flex gap-2 mt-1">
+            <span class="text-purple-400">👤${item.humans}</span>
+            <span class="text-emerald-400">📦${item.things}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addToDetectionHistory(type, object, confidence, position) {
+      const time = new Date().toLocaleTimeString('en-US', { hour12: false });
+      const entry = { time, type, object, confidence, position };
+      allDetectionHistory.unshift(entry);
+      if (allDetectionHistory.length > 100) allDetectionHistory.pop();
+
+      updateHistoryTable();
+    }
+
+    function updateHistoryTable() {
+      if (allDetectionHistory.length === 0) {
+        detectionHistory.innerHTML = '<tr><td class="px-3 py-2 text-slate-400" colspan="5">Waiting for detections...</td></tr>';
+        return;
+      }
+
+      detectionHistory.innerHTML = allDetectionHistory.slice(0, 50).map(item => {
+        const typeColor = item.type === 'Human' ? 'text-purple-400' : 'text-emerald-400';
+        const confColor = item.confidence >= 70 ? 'text-green-400' : item.confidence >= 50 ? 'text-yellow-400' : 'text-red-400';
+        return `
+          <tr class="hover:bg-white/5">
+            <td class="px-3 py-2 text-slate-400 font-mono text-xs">${item.time}</td>
+            <td class="px-3 py-2 ${typeColor} font-semibold">${item.type}</td>
+            <td class="px-3 py-2 text-white">${item.object}</td>
+            <td class="px-3 py-2 ${confColor}">${item.confidence}%</td>
+            <td class="px-3 py-2 text-slate-500 text-xs">(${item.position.x}, ${item.position.y})</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateDetectedList(objects) {
+      if (Object.keys(objects).length === 0) {
+        detectedList.innerHTML = '<span class="text-slate-400 text-sm">No objects detected</span>';
+        return;
+      }
+
+      detectedList.innerHTML = Object.entries(objects).map(([obj, count]) => {
+        const isHuman = obj === 'Human';
+        const colorClass = isHuman 
+          ? 'bg-purple-500/20 text-purple-300 border-purple-500/30' 
+          : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+        const icon = isHuman ? '👤' : '📦';
+        return `<span class="px-4 py-2 rounded-full text-sm border ${colorClass} font-semibold">${icon} ${obj}: ${count}</span>`;
+      }).join('');
+    }
+
+    function startDetectionLoop() {
+      const speed = parseInt(detectionSpeed.value);
+      if (detectionInterval) clearInterval(detectionInterval);
+      detectionInterval = setInterval(runDetection, speed);
+    }
+
+    // Camera control
+    cameraBtn.addEventListener('click', async () => {
+      if (mediaStream) {
+        // Stop camera
+        mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+        cameraFeed.srcObject = null;
+        cameraBtn.textContent = 'Start Camera';
+        cameraOverlay.style.display = 'flex';
+        clearInterval(detectionInterval);
+        clearInterval(timestampInterval);
+        ctx.clearRect(0, 0, detectionCanvas.width, detectionCanvas.height);
+        liveHumans.textContent = '0';
+        liveThings.textContent = '0';
+        liveTotal.textContent = '0';
+        overlayHumans.textContent = '0';
+        overlayThings.textContent = '0';
+        return;
+      }
+
+      try {
+        cameraOverlay.innerHTML = '<p class="animate-pulse">Requesting camera access...</p>';
+        mediaStream = await navigator.mediaDevices.getUserMedia({ 
+          video: { 
+            facingMode: 'environment',
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }, 
+          audio: false 
+        });
+        cameraFeed.srcObject = mediaStream;
+        cameraBtn.textContent = 'Stop Camera';
+        
+        cameraFeed.onloadedmetadata = async () => {
+          cameraOverlay.style.display = 'none';
+          await loadAllModels();
+          startDetectionLoop();
+          timestampInterval = setInterval(updateTimestamp, 1000);
+          updateTimestamp();
+        };
+      } catch (error) {
+        cameraOverlay.innerHTML = '<p class="text-red-400">Camera access denied or error</p>';
+        console.error('Camera error:', error);
+      }
+    });
+
+    // Session controls
+    startSessionBtn.addEventListener('click', () => {
+      if (sessionActive) return;
+      sessionActive = true;
+      remainingSeconds = 60;
+      maxHumansInSession = 0;
+      maxThingsInSession = 0;
+      totalHumanDetections = 0;
+      totalThingDetections = 0;
+      allDetectionHistory = [];
+      sessionHumans.textContent = '0';
+      sessionThings.textContent = '0';
+      cumulativeHumans.textContent = '0';
+      cumulativeThings.textContent = '0';
+      updateTimerDisplay();
+      updateHistoryTable();
+
+      startSessionBtn.classList.add('opacity-50');
+      startSessionBtn.textContent = 'Recording...';
+
+      sessionInterval = setInterval(() => {
+        remainingSeconds--;
+        updateTimerDisplay();
+        if (remainingSeconds <= 0) {
+          finalizeSession('auto');
+        }
+      }, 1000);
+    });
+
+    endSessionBtn.addEventListener('click', () => {
+      if (sessionActive) finalizeSession('manual');
+    });
+
+    function finalizeSession(reason) {
+      if (!sessionActive) return;
+      clearInterval(sessionInterval);
+      sessionActive = false;
+
+      startSessionBtn.classList.remove('opacity-50');
+      startSessionBtn.textContent = 'Start 1-min Recording';
+
+      const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      countsData.push({
+        label: `Session ${sessionIndex++}`,
+        time: timestamp,
+        humans: maxHumansInSession,
+        things: maxThingsInSession,
+        totalDetections: totalHumanDetections + totalThingDetections,
+        note: sessionNote.value.trim(),
+        reason,
+        detectionLog: [...allDetectionHistory]
+      });
+
+      sessionNote.value = '';
+      remainingSeconds = 60;
+      updateTimerDisplay();
+      refreshTable();
+      updateDashboard();
+      renderChart();
+    }
+
+    function refreshTable() {
+      if (!countsData.length) {
+        logBody.innerHTML = '<tr><td class="px-3 py-3 text-slate-400" colspan="6">No sessions yet. Start recording!</td></tr>';
+        return;
+      }
+      logBody.innerHTML = countsData.map(item => `
+        <tr class="hover:bg-white/5">
+          <td class="px-3 py-3 font-semibold text-white">${item.label}</td>
+          <td class="px-3 py-3 text-slate-400">${item.time}</td>
+          <td class="px-3 py-3 text-purple-400 font-bold">${item.humans}</td>
+          <td class="px-3 py-3 text-emerald-400 font-bold">${item.things}</td>
+          <td class="px-3 py-3 text-cyan-400">${item.totalDetections}</td>
+          <td class="px-3 py-3 text-slate-300">${item.note || '—'}</td>
+        </tr>
+      `).join('');
+    }
+
+    function updateDashboard() {
+      const totalSessions = countsData.length;
+      const totalHumans = countsData.reduce((sum, row) => sum + row.humans, 0);
+      const totalThings = countsData.reduce((sum, row) => sum + row.things, 0);
+      const avgHumans = totalSessions ? (totalHumans / totalSessions).toFixed(1) : 0;
+      const avgThings = totalSessions ? (totalThings / totalSessions).toFixed(1) : 0;
+
+      metricMinutes.textContent = totalSessions;
+      metricTotalHumans.textContent = totalHumans;
+      metricTotalThings.textContent = totalThings;
+      metricAvgHumans.textContent = avgHumans;
+      metricAvgThings.textContent = avgThings;
+    }
+
+    function renderChart() {
+      const chartCtx = document.getElementById('countsChart').getContext('2d');
+      const labels = countsData.length ? countsData.map(row => row.label) : ['No data'];
+      const humanData = countsData.length ? countsData.map(row => row.humans) : [0];
+      const thingsData = countsData.length ? countsData.map(row => row.things) : [0];
+
+      if (countsChart) countsChart.destroy();
+
+      countsChart = new Chart(chartCtx, {
+        type: chartTypeSelect.value,
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Peak Humans',
+              data: humanData,
+              borderColor: '#a855f7',
+              backgroundColor: 'rgba(168, 85, 247, 0.5)',
+              borderWidth: 2,
+              tension: 0.4,
+              fill: chartTypeSelect.value === 'line'
+            },
+            {
+              label: 'Peak Objects',
+              data: thingsData,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.5)',
+              borderWidth: 2,
+              tension: 0.4,
+              fill: chartTypeSelect.value === 'line'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: { color: '#e2e8f0' }
+            }
+          },
+          scales: chartTypeSelect.value === 'radar' ? {} : {
+            x: {
+              ticks: { color: '#94a3b8' },
+              grid: { color: 'rgba(148, 163, 184, 0.2)' }
+            },
+            y: {
+              beginAtZero: true,
+              ticks: { color: '#94a3b8', stepSize: 1 },
+              grid: { color: 'rgba(148, 163, 184, 0.2)' }
+            }
+          }
+        }
+      });
+    }
+
+    // Real-Time Download Button - Downloads all current data instantly
+    const realtimeDownloadBtn = document.getElementById('realtimeDownloadBtn');
+    realtimeDownloadBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      
+      // Get current live data from the screen
+      const currentHumans = parseInt(liveHumans.textContent) || 0;
+      const currentThings = parseInt(liveThings.textContent) || 0;
+      const currentTotal = parseInt(liveTotal.textContent) || 0;
+      const currentDetectionRate = parseInt(detectionRate.textContent) || 0;
+      const aiStatusText = aiStatus.textContent;
+      const currentTime = new Date().toLocaleString();
+      const currentTimestamp = new Date().toLocaleTimeString('en-US', { hour12: false });
+      
+      // Get session stats
+      const sessionHumansCount = parseInt(sessionHumans.textContent) || 0;
+      const sessionThingsCount = parseInt(sessionThings.textContent) || 0;
+      const cumulativeHumansCount = parseInt(cumulativeHumans.textContent) || 0;
+      const cumulativeThingsCount = parseInt(cumulativeThings.textContent) || 0;
+      const sessionTimer = timerDisplay.textContent;
+      
+      // Get dashboard metrics
+      const totalSessions = parseInt(metricMinutes.textContent) || 0;
+      const totalHumansAll = parseInt(metricTotalHumans.textContent) || 0;
+      const totalThingsAll = parseInt(metricTotalThings.textContent) || 0;
+      const avgHumans = parseFloat(metricAvgHumans.textContent) || 0;
+      const avgThings = parseFloat(metricAvgThings.textContent) || 0;
+      const peakCount = parseInt(metricPeak.textContent) || 0;
+      
+      // Get detected objects list
+      const detectedItems = [];
+      const detectedElements = detectedList.querySelectorAll('span');
+      detectedElements.forEach(el => {
+        if (!el.classList.contains('text-slate-400')) {
+          detectedItems.push(el.textContent.trim());
+        }
+      });
+      
+      // Get live stream data
+      const liveStreamEntries = liveStreamData.map(item => 
+        `${item.time} - Humans: ${item.humans}, Objects: ${item.things}`
+      ).join('\n');
+      
+      // Get detection history
+      const historyEntries = allDetectionHistory.slice(0, 50).map(item =>
+        `${item.time} | ${item.type} | ${item.object} | ${item.confidence}% | (${item.position.x}, ${item.position.y})`
+      ).join('\n');
+      
+      try {
+        console.log('Creating real-time report...');
+        
+        // Create comprehensive Excel workbook
+        const wb = XLSX.utils.book_new();
+        
+        // Sheet 1: Live Snapshot
+        const liveData = [
+          ['REAL-TIME DETECTION SNAPSHOT'],
+          ['Generated At', currentTime],
+          [''],
+          ['LIVE COUNTS (Current Screen)'],
+          ['Humans Currently Detected', currentHumans],
+          ['Objects Currently Detected', currentThings],
+          ['Total Currently Detected', currentTotal],
+          [''],
+          ['SESSION STATUS'],
+          ['Session Timer', sessionTimer],
+          ['Session Peak Humans', sessionHumansCount],
+          ['Session Peak Objects', sessionThingsCount],
+          ['Session Total Human Detections', cumulativeHumansCount],
+          ['Session Total Object Detections', cumulativeThingsCount],
+          [''],
+          ['AI SYSTEM STATUS'],
+          ['Detection Rate (per second)', currentDetectionRate],
+          ['AI Status', aiStatusText],
+          ['Current Timestamp', currentTimestamp],
+        ];
+        
+        const wsLive = XLSX.utils.aoa_to_sheet(liveData);
+        wsLive['!cols'] = [{ wch: 30 }, { wch: 20 }];
+        wsLive['A1'].s = { font: { bold: true, sz: 16 } };
+        XLSX.utils.book_append_sheet(wb, wsLive, 'Live Snapshot');
+        
+        // Sheet 2: Currently Detected Items
+        const detectedData = [
+          ['CURRENTLY DETECTED ON SCREEN'],
+          ['Generated At', currentTime],
+          [''],
+          ['Detected Items Count', detectedItems.length],
+          [''],
+          ...detectedItems.map((item, i) => [`Item ${i + 1}`, item])
+        ];
+        
+        const wsDetected = XLSX.utils.aoa_to_sheet(detectedData);
+        wsDetected['!cols'] = [{ wch: 15 }, { wch: 40 }];
+        wsDetected['A1'].s = { font: { bold: true, sz: 16 } };
+        XLSX.utils.book_append_sheet(wb, wsDetected, 'Current Items');
+        
+        // Sheet 3: Live Detection Stream (Last 30 seconds)
+        const streamData = [
+          ['LIVE DETECTION STREAM - LAST 30 SECONDS'],
+          ['Generated At', currentTime],
+          [''],
+          ['Time', 'Humans', 'Objects'],
+          ...liveStreamData.map(item => [item.time, item.humans, item.things])
+        ];
+        
+        const wsStream = XLSX.utils.aoa_to_sheet(streamData);
+        wsStream['!cols'] = [{ wch: 15 }, { wch: 10 }, { wch: 10 }];
+        wsStream['A1'].s = { font: { bold: true, sz: 16 } };
+        XLSX.utils.book_append_sheet(wb, wsStream, 'Live Stream');
+        
+        // Sheet 4: Detection History
+        const historyData = [
+          ['REAL-TIME DETECTION HISTORY'],
+          ['Generated At', currentTime],
+          [''],
+          ['Time', 'Type', 'Object', 'Confidence', 'Position'],
+          ...allDetectionHistory.slice(0, 100).map(item => [
+            item.time,
+            item.type,
+            item.object,
+            item.confidence + '%',
+            `(${item.position.x}, ${item.position.y})`
+          ])
+        ];
+        
+        const wsHistory = XLSX.utils.aoa_to_sheet(historyData);
+        wsHistory['!cols'] = [{ wch: 15 }, { wch: 10 }, { wch: 25 }, { wch: 12 }, { wch: 15 }];
+        wsHistory['A1'].s = { font: { bold: true, sz: 16 } };
+        XLSX.utils.book_append_sheet(wb, wsHistory, 'History');
+        
+        // Sheet 5: Complete Dashboard
+        const dashboardData = [
+          ['COMPLETE DASHBOARD REPORT'],
+          ['Generated At', currentTime],
+          [''],
+          ['OVERALL STATISTICS'],
+          ['Total Sessions Completed', totalSessions],
+          ['Total Humans (All Sessions)', totalHumansAll],
+          ['Total Objects (All Sessions)', totalThingsAll],
+          ['Average Humans Per Session', avgHumans],
+          ['Average Objects Per Session', avgThings],
+          ['Overall Peak Count (All Time)', peakCount],
+          [''],
+          ['CURRENT SESSION DATA'],
+          ['Session Timer', sessionTimer],
+          ['Current Session Peak Humans', sessionHumansCount],
+          ['Current Session Peak Objects', sessionThingsCount],
+          ['Current Session Total Humans', cumulativeHumansCount],
+          ['Current Session Total Objects', cumulativeThingsCount],
+          [''],
+          ['LIVE SCREEN DATA'],
+          ['Humans on Screen Now', currentHumans],
+          ['Objects on Screen Now', currentThings],
+          ['Total on Screen Now', currentTotal],
+          ['Detection Rate (per sec)', currentDetectionRate],
+          ['AI System Status', aiStatusText],
+          [''],
+          ['DETECTION STREAM (Last 30 detections)'],
+          ...liveStreamData.slice(0, 30).map(item => 
+            [item.time, `Humans: ${item.humans}`, `Objects: ${item.things}`]
+          )
+        ];
+        
+        const wsDashboard = XLSX.utils.aoa_to_sheet(dashboardData);
+        wsDashboard['!cols'] = [{ wch: 35 }, { wch: 30 }, { wch: 20 }];
+        wsDashboard['A1'].s = { font: { bold: true, sz: 16 } };
+        XLSX.utils.book_append_sheet(wb, wsDashboard, 'Dashboard');
+        
+        // Sheet 6: Session Log (if exists)
+        if (countsData.length > 0) {
+          const sessionLogData = [
+            ['SESSION LOG'],
+            ['Generated At', currentTime],
+            [''],
+            ['Session', 'Time', 'Peak Humans', 'Peak Objects', 'Total Detections', 'Note'],
+            ...countsData.map(row => [
+              row.label,
+              row.time,
+              row.humans,
+              row.things,
+              row.totalDetections,
+              row.note || '—'
+            ]),
+            [''],
+            ['SUMMARY'],
+            ['Total Sessions', countsData.length],
+            ['Total Peak Humans', totalHumansAll],
+            ['Total Peak Objects', totalThingsAll],
+            ['Overall Peak', peakCount]
+          ];
+          
+          const wsSessionLog = XLSX.utils.aoa_to_sheet(sessionLogData);
+          wsSessionLog['!cols'] = [
+            { wch: 12 }, { wch: 15 }, { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 30 }
+          ];
+          wsSessionLog['A1'].s = { font: { bold: true, sz: 16 } };
+          XLSX.utils.book_append_sheet(wb, wsSessionLog, 'Session Log');
+        }
+        
+        // Generate filename with timestamp
+        const dateStr = new Date().toISOString().slice(0, 10);
+        const timeStr = new Date().toTimeString().slice(0, 8).replace(/:/g, '-');
+        const filename = `REALTIME-DETECTION-${dateStr}-${timeStr}.xlsx`;
+        
+        // Download
+        console.log('Writing real-time Excel file...');
+        XLSX.writeFile(wb, filename);
+        console.log('Real-time file downloaded successfully:', filename);
+        
+        // Show success message
+        setTimeout(() => {
+          alert(`✅ REAL-TIME DOWNLOAD COMPLETE!\n\n` +
+                `📊 File: ${filename}\n` +
+                `📁 Location: Your Downloads folder\n\n` +
+                `📋 Report Contains:\n` +
+                `   • Live Snapshot (current screen)\n` +
+                `   • Currently Detected Items\n` +
+                `   • Live Detection Stream (30 sec)\n` +
+                `   • Detection History\n` +
+                `   • Complete Dashboard\n` +
+                `   • Session Log (if any sessions)\n\n` +
+                `👤 Humans Now: ${currentHumans} | 📦 Objects Now: ${currentThings}\n` +
+                `🎯 Total Now: ${currentTotal} | ⏱️ Detection Rate: ${currentDetectionRate}/sec`);
+        }, 500);
+        
+      } catch (error) {
+        console.error('Real-time download error:', error);
+        alert('Error downloading real-time data: ' + error.message + '\n\nPlease try again.');
+      }
+    });
+
+    // Download CSV
+    downloadBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      
+      if (!countsData.length) {
+        alert('No data to download yet. Please complete at least one recording session first.');
+        return;
+      }
+      
+      try {
+        const BOM = '\uFEFF';
+        const headers = ['Session', 'Timestamp', 'Peak Humans', 'Peak Objects', 'Total Detections', 'Note'];
+        const rows = countsData.map(row => [
+          row.label,
+          row.time,
+          row.humans,
+          row.things,
+          row.totalDetections,
+          row.note || ''
+        ]);
+        
+        let csvContent = BOM;
+        csvContent += headers.join(',') + '\n';
+        rows.forEach(row => {
+          const escapedRow = row.map(cell => {
+            const cellStr = String(cell);
+            if (cellStr.includes(',') || cellStr.includes('"') || cellStr.includes('\n')) {
+              return '"' + cellStr.replace(/"/g, '""') + '"';
+            }
+            return cellStr;
+          });
+          csvContent += escapedRow.join(',') + '\n';
+        });
+        
+        const totalHumans = countsData.reduce((sum, row) => sum + row.humans, 0);
+        const totalThings = countsData.reduce((sum, row) => sum + row.things, 0);
+        const totalDetections = countsData.reduce((sum, row) => sum + row.totalDetections, 0);
+        csvContent += '\n';
+        csvContent += 'SUMMARY\n';
+        csvContent += 'Total Sessions,' + countsData.length + '\n';
+        csvContent += 'Total Peak Humans,' + totalHumans + '\n';
+        csvContent += 'Total Peak Objects,' + totalThings + '\n';
+        csvContent += 'Total Detections,' + totalDetections + '\n';
+        csvContent += 'Average Humans/Session,' + (totalHumans / countsData.length).toFixed(1) + '\n';
+        csvContent += 'Average Objects/Session,' + (totalThings / countsData.length).toFixed(1) + '\n';
+        csvContent += 'Peak Count,' + overallPeak + '\n';
+        csvContent += 'Generated At,' + new Date().toLocaleString() + '\n';
+        
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        
+        // Use direct download method
+        const filename = 'detection-counts-' + new Date().toISOString().slice(0,10) + '.csv';
+        const url = window.URL.createObjectURL(blob);
+        
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        
+        setTimeout(() => {
+          document.body.removeChild(link);
+          window.URL.revokeObjectURL(url);
+        }, 100);
+        
+        console.log('CSV file downloaded successfully:', filename);
+        setTimeout(() => {
+          alert('✓ CSV file downloaded successfully!\n\nFile: ' + filename + '\nLocation: Your Downloads folder');
+        }, 500);
+      } catch (error) {
+        console.error('Download error:', error);
+        alert('Error downloading file. Please try again.');
+      }
+    });
+
+    // Download Excel
+    const downloadExcelBtn = document.getElementById('downloadExcelBtn');
+    downloadExcelBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      
+      if (!countsData.length) {
+        alert('No data to download yet. Please complete at least one recording session first.');
+        return;
+      }
+      
+      try {
+        console.log('Creating Excel workbook...');
+        
+        // Create workbook
+        const wb = XLSX.utils.book_new();
+        
+        // 1. Sessions Data Sheet
+        const sessionsData = [
+          ['Session', 'Timestamp', 'Peak Humans', 'Peak Objects', 'Total Detections', 'Note', 'End Reason'],
+          ...countsData.map(row => [
+            row.label,
+            row.time,
+            row.humans,
+            row.things,
+            row.totalDetections,
+            row.note || '—',
+            row.reason === 'auto' ? 'Auto' : 'Manual'
+          ])
+        ];
+        
+        // Add blank row and summary
+        const totalHumans = countsData.reduce((sum, row) => sum + row.humans, 0);
+        const totalThings = countsData.reduce((sum, row) => sum + row.things, 0);
+        const totalDetections = countsData.reduce((sum, row) => sum + row.totalDetections, 0);
+        const avgHumans = (totalHumans / countsData.length).toFixed(1);
+        const avgThings = (totalThings / countsData.length).toFixed(1);
+        
+        sessionsData.push([]);
+        sessionsData.push(['SUMMARY STATISTICS']);
+        sessionsData.push(['Total Sessions', countsData.length]);
+        sessionsData.push(['Total Peak Humans', totalHumans]);
+        sessionsData.push(['Total Peak Objects', totalThings]);
+        sessionsData.push(['Total Detections', totalDetections]);
+        sessionsData.push(['Average Humans per Session', avgHumans]);
+        sessionsData.push(['Average Objects per Session', avgThings]);
+        sessionsData.push(['Overall Peak Count', overallPeak]);
+        sessionsData.push(['Generated At', new Date().toLocaleString()]);
+        
+        const wsSessions = XLSX.utils.aoa_to_sheet(sessionsData);
+        
+        // Set column widths
+        wsSessions['!cols'] = [
+          { wch: 12 },  // Session
+          { wch: 15 },  // Timestamp
+          { wch: 14 },  // Peak Humans
+          { wch: 14 },  // Peak Objects
+          { wch: 16 },  // Total Detections
+          { wch: 30 },  // Note
+          { wch: 12 }   // End Reason
+        ];
+        
+        XLSX.utils.book_append_sheet(wb, wsSessions, 'Sessions');
+        
+        // 2. Detailed Detection Log Sheet
+        const detectionLogData = [['Time', 'Type', 'Object', 'Confidence (%)', 'Position X', 'Position Y']];
+        
+        countsData.forEach(session => {
+          if (session.detectionLog && session.detectionLog.length > 0) {
+            session.detectionLog.forEach(log => {
+              detectionLogData.push([
+                log.time,
+                log.type,
+                log.object,
+                log.confidence,
+                log.position.x,
+                log.position.y
+              ]);
+            });
+          }
+        });
+        
+        const wsLog = XLSX.utils.aoa_to_sheet(detectionLogData);
+        wsLog['!cols'] = [
+          { wch: 15 },  // Time
+          { wch: 10 },  // Type
+          { wch: 20 },  // Object
+          { wch: 14 },  // Confidence
+          { wch: 12 },  // Position X
+          { wch: 12 }   // Position Y
+        ];
+        
+        XLSX.utils.book_append_sheet(wb, wsLog, 'Detection Log');
+        
+        // 3. Statistics Sheet (formatted nicely)
+        const statsData = [
+          ['DETECTION REPORT'],
+          [''],
+          ['Report Type', 'Multi-Human & Object Detection'],
+          ['Generated At', new Date().toISOString()],
+          [''],
+          ['SESSIONS SUMMARY'],
+          [''],
+          ['Metric', 'Value'],
+          ['Total Sessions', countsData.length],
+          ['Overall Peak Count', overallPeak],
+          [''],
+          ['HUMAN STATISTICS'],
+          [''],
+          ['Metric', 'Value'],
+          ['Total Peak Humans', totalHumans],
+          ['Average Humans per Session', avgHumans],
+          ['Highest Human Count in Session', Math.max(...countsData.map(r => r.humans))],
+          ['Lowest Human Count in Session', Math.min(...countsData.map(r => r.humans))],
+          [''],
+          ['OBJECT STATISTICS'],
+          [''],
+          ['Metric', 'Value'],
+          ['Total Peak Objects', totalThings],
+          ['Average Objects per Session', avgThings],
+          ['Highest Object Count in Session', Math.max(...countsData.map(r => r.things))],
+          ['Lowest Object Count in Session', Math.min(...countsData.map(r => r.things))],
+          [''],
+          ['TOTAL DETECTIONS'],
+          [''],
+          ['Metric', 'Value'],
+          ['Total All Detections', totalDetections],
+          ['Average Detections per Session', (totalDetections / countsData.length).toFixed(1)],
+        ];
+        
+        const wsStats = XLSX.utils.aoa_to_sheet(statsData);
+        wsStats['!cols'] = [
+          { wch: 35 },  // Metric
+          { wch: 20 }   // Value
+        ];
+        
+        // Format header row
+        wsStats['A1'].s = { font: { bold: true, sz: 16 } };
+        
+        XLSX.utils.book_append_sheet(wb, wsStats, 'Statistics');
+        
+        // Generate filename with date
+        const dateStr = new Date().toISOString().slice(0, 10);
+        const filename = `detection-counts-${dateStr}.xlsx`;
+        
+        // Download using XLSX.writeFile (most reliable method)
+        console.log('Writing Excel file...');
+        XLSX.writeFile(wb, filename);
+        console.log('Excel file downloaded successfully:', filename);
+        
+        // Show success message
+        setTimeout(() => {
+          alert('✓ Excel file downloaded successfully!\n\nFile: ' + filename + '\nLocation: Your Downloads folder');
+        }, 500);
+        
+      } catch (error) {
+        console.error('Excel download error:', error);
+        alert('Error downloading Excel file: ' + error.message + '\n\nPlease try again or check your browser settings.');
+      }
+    });
+
+    // Download JSON
+    const downloadJsonBtn = document.getElementById('downloadJsonBtn');
+    downloadJsonBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      
+      if (!countsData.length) {
+        alert('No data to download yet. Please complete at least one recording session first.');
+        return;
+      }
+      
+      try {
+        const totalHumans = countsData.reduce((sum, row) => sum + row.humans, 0);
+        const totalThings = countsData.reduce((sum, row) => sum + row.things, 0);
+        const totalDetections = countsData.reduce((sum, row) => sum + row.totalDetections, 0);
+        
+        const jsonData = {
+          reportTitle: 'Multi-Human & Object Detection Report',
+          generatedAt: new Date().toISOString(),
+          summary: {
+            totalSessions: countsData.length,
+            totalPeakHumans: totalHumans,
+            totalPeakObjects: totalThings,
+            totalDetections: totalDetections,
+            averageHumansPerSession: parseFloat((totalHumans / countsData.length).toFixed(1)),
+            averageObjectsPerSession: parseFloat((totalThings / countsData.length).toFixed(1)),
+            overallPeakCount: overallPeak
+          },
+          sessions: countsData.map(row => ({
+            session: row.label,
+            timestamp: row.time,
+            peakHumans: row.humans,
+            peakObjects: row.things,
+            totalDetections: row.totalDetections,
+            note: row.note || '',
+            endReason: row.reason,
+            detectionLog: row.detectionLog || []
+          }))
+        };
+        
+        const jsonContent = JSON.stringify(jsonData, null, 2);
+        const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8;' });
+        
+        // Use direct download method
+        const filename = 'detection-counts-' + new Date().toISOString().slice(0,10) + '.json';
+        const url = window.URL.createObjectURL(blob);
+        
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        
+        setTimeout(() => {
+          document.body.removeChild(link);
+          window.URL.revokeObjectURL(url);
+        }, 100);
+        
+        console.log('JSON file downloaded successfully:', filename);
+        setTimeout(() => {
+          alert('✓ JSON file downloaded successfully!\n\nFile: ' + filename + '\nLocation: Your Downloads folder');
+        }, 500);
+      } catch (error) {
+        console.error('Download error:', error);
+        alert('Error downloading file. Please try again.');
+      }
+    });
+
+    // Clear buttons
+    document.getElementById('clearDetections').addEventListener('click', () => {
+      detectedList.innerHTML = '<span class="text-slate-400 text-sm">Cleared - watching for new detections...</span>';
+    });
+
+    document.getElementById('clearHistory').addEventListener('click', () => {
+      allDetectionHistory = [];
+      updateHistoryTable();
+    });
+
+    // Event listeners
+    chartTypeSelect.addEventListener('change', renderChart);
+    
+    confidenceSlider.addEventListener('input', () => {
+      confidenceValue.textContent = confidenceSlider.value + '%';
+    });
+
+    detectionSpeed.addEventListener('change', () => {
+      if (mediaStream) startDetectionLoop();
+    });
+
+    // Initialize
+    refreshTable();
+    updateDashboard();
+    renderChart();
+    updateTimerDisplay();
+  </script>
+</body>
+</html>
